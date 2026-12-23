@@ -3,6 +3,10 @@ const {defineConfig, devices} = require('@playwright/test');
 
 const portrait = {viewport: {width: 390, height: 844}};
 
+// WebKit cannot play media on GitHub's Windows machines, and there is no Safari
+// for Windows that this would leave untested.
+const canRun = ({use}) => process.platform !== 'win32' || use.defaultBrowserType !== 'webkit';
+
 module.exports = defineConfig({
   testDir: 'test',
   testIgnore: 'desktop.test.js',
@@ -31,5 +35,5 @@ module.exports = defineConfig({
       testIgnore: [],
       use: {...devices[`Desktop ${browser}`]}
     }))
-  ]
+  ].filter(canRun)
 });
