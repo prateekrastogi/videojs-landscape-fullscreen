@@ -69,5 +69,8 @@
     "videojs6": "npm:video.js@^6.13.0",
     "videojs7": "npm:video.js@^7.21.7",
     "videojs8": "npm:video.js@^8.24.2"
+  },
+  "overrides": {
+    "underscore": "^1.13.8"
   }
 }
