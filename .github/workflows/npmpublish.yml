@@ -1,18 +1,55 @@
 name: Node.js Package
 
-on: push
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
 
 jobs:
-  publish-npm:
-    runs-on: ubuntu-latest
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v1
-      - uses: actions/setup-node@v1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 12
-          registry-url: https://registry.npmjs.org/
-      - run: npm i
+          node-version: 24
+      - run: npm ci
+      - run: npm run lint
       - run: npm run build
-      - run: npm publish
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm test
+
+  # Releases the version in package.json when it reaches master.
+  publish-npm:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Lets npm verify this workflow as the package's trusted publisher.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm run build
+      - name: Publish, unless this version already is
+        run: |
+          package=$(node -p "const p = require('./package.json'); p.name + '@' + p.version")
+          if [ -n "$(npm view "$package" version 2>/dev/null)" ]; then
+            echo "$package is already published."
+          else
+            npm publish
+          fi
         env:
-          NODE_AUTH_TOKEN: ${{secrets.npm_token}}
+          # Only used if npm has no trusted publisher for this workflow.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -28,3 +28,8 @@ node_modules/
 
 # Build-related directories
 docs/api/
+dist/
+
+# Test output
+playwright-report/
+test-results/

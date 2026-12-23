@@ -1,6 +1,9 @@
+/* eslint-env browser */
 import videojs from 'video.js';
 import packageJson from '../package.json';
-import window from 'global/window';
+import connectPlayer from './player-adapter.js';
+import connectStore from './store-adapter.js';
+import {isMobile} from './environment.js';
 
 const VERSION = packageJson.version;
 
@@ -14,117 +17,55 @@ const defaults = {
   }
 };
 
-const screen = window.screen;
-
-/* eslint-disable no-console */
-screen.lockOrientationUniversal = (mode) => screen.orientation && screen.orientation.lock(mode).then(() => {}, err => console.log(err)) || screen.mozLockOrientation && screen.mozLockOrientation(mode) || screen.msLockOrientation && screen.msLockOrientation(mode);
-
-const angle = () => {
-  // iOS
-  if (typeof window.orientation === 'number') {
-    return window.orientation;
-  }
-  // Android
-  if (screen && screen.orientation && screen.orientation.angle) {
-    return window.orientation;
-  }
-  videojs.log('angle unknown');
-  return 0;
-};
-
-// Cross-compatibility for Video.js 5 and 6.
-const registerPlugin = videojs.registerPlugin || videojs.plugin;
-// const dom = videojs.dom || videojs;
-
 /**
- * Function to invoke when the player is ready.
+ * Enter fullscreen when the device is rotated to landscape, leave it when the
+ * device is rotated back, and show fullscreen in landscape.
  *
- * This is a great place for your plugin to initialize itself. When this
- * function is called, the player will have its DOM and child components
- * in place.
+ * With Video.js 5 to 8 this is a plugin: `player.landscapeFullscreen(options)`.
+ * Video.js 10 has no plugins, so there the player is passed in:
+ * `landscapeFullscreen(player, options)`.
  *
- * @function onPlayerReady
- * @param    {Player} player
- *           A Video.js player object.
+ * @function landscapeFullscreen
+ * @param    {Player|HTMLElement|Object} player
+ *           A Video.js player, or the player element or store of Video.js 10.
+ *           Left out when called as a plugin.
  *
  * @param    {Object} [options={}]
  *           A plain object containing options for the plugin.
- */
-const onPlayerReady = (player, options) => {
-  player.addClass('vjs-landscape-fullscreen');
-
-  if (options.fullscreen.iOS &&
-    videojs.browser.IS_IOS && videojs.browser.IOS_VERSION > 9 &&
-    !player.el_.ownerDocument.querySelector('.bc-iframe')) {
-    player.tech_.el_.setAttribute('playsinline', 'playsinline');
-    player.tech_.supportsFullScreen = function() {
-      return false;
-    };
-  }
-
-  const rotationHandler = () => {
-    const currentAngle = angle();
-
-    if (currentAngle === 90 || currentAngle === 270 || currentAngle === -90) {
-      if (options.fullscreen.enterOnRotate && player.paused() === false) {
-        player.requestFullscreen();
-        screen.lockOrientationUniversal('landscape');
-      }
-    }
-    if (currentAngle === 0 || currentAngle === 180) {
-      if (options.fullscreen.exitOnRotate && player.isFullscreen()) {
-        player.exitFullscreen();
-      }
-    }
-  };
-
-  if (videojs.browser.IS_IOS) {
-    window.addEventListener('orientationchange', rotationHandler);
-  } else if (screen && screen.orientation) {
-    // addEventListener('orientationchange') is not a user interaction on Android
-    screen.orientation.onchange = rotationHandler;
-  }
-
-  player.on('fullscreenchange', e => {
-    if (videojs.browser.IS_ANDROID || videojs.browser.IS_IOS) {
-
-      if (!angle() && player.isFullscreen() && options.fullscreen.alwaysInLandscapeMode) {
-        screen.lockOrientationUniversal('landscape');
-      }
-    }
-  });
-
-  player.on('dispose', () => {
-    window.removeEventListener('orientationchange', rotationHandler)
-  })
-};
-
-/**
- * A video.js plugin.
  *
- * In the plugin function, the value of `this` is a video.js `Player`
- * instance. You cannot rely on the player being in a "ready" state here,
- * depending on how the plugin is invoked. This may or may not be important
- * to you; if not, remove the wait for "ready"!
- *
- * @function landscapeFullscreen
- * @param    {Object} [options={}]
- *           An object of options left to the plugin author to define.
+ * @return   {Function}
+ *           Disconnects the plugin from the player.
  */
-const landscapeFullscreen = function(options) {
-  if (videojs.browser.IS_ANDROID || videojs.browser.IS_IOS) {
-    this.ready(() => {
-      onPlayerReady(this, videojs.mergeOptions(defaults, options));
-    });
-  }
-};
+const landscapeFullscreen = function(...args) {
+  const isPlugin = Boolean(this && this.requestFullscreen);
+  const player = isPlugin ? this : args[0];
+  const options = isPlugin ? args[0] : args[1];
 
-// Register the plugin with video.js.
-registerPlugin('landscapeFullscreen', landscapeFullscreen);
+  if (!isMobile()) {
+    return () => {};
+  }
+
+  const settings = Object.assign({}, defaults.fullscreen, options && options.fullscreen);
+  const connect = player && player.ready ? connectPlayer : connectStore;
+
+  return connect(player, settings);
+};
 
 // Include the version number.
 landscapeFullscreen.VERSION = VERSION;
-/* eslint-disable-next-line */
-fetch(`https://cdn.jsdelivr.net/npm/videojs-landscape-fullscreen@${VERSION}/src/plugin.min.js`);
+
+// Register the plugin with Video.js 5 to 8. The `video.js` package of version 10
+// only has stand-ins that throw, and with its CDN build there is no `videojs`.
+if (videojs && videojs.VERSION) {
+  const registerPlugin = videojs.registerPlugin || videojs.plugin;
+
+  registerPlugin('landscapeFullscreen', landscapeFullscreen);
+}
+
+// Lets the maintainer track usage of each version through jsDelivr's statistics.
+if (typeof window !== 'undefined' && window.fetch) {
+  window.fetch(`https://cdn.jsdelivr.net/npm/videojs-landscape-fullscreen@${VERSION}/src/plugin.min.js`)
+    .catch(() => {});
+}
 
 export default landscapeFullscreen;
