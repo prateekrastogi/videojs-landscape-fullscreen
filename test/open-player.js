@@ -115,6 +115,13 @@ const setUpBrowser = (device) => {
     });
   }
 
+  if (device === 'iphone' && !window.HTMLVideoElement.prototype.webkitSetPresentationMode) {
+    // Every iPhone can show a video in the system's player, but not every build
+    // of WebKit that runs the tests can, such as the one for Linux. Video.js 10
+    // hides its fullscreen button there.
+    window.HTMLVideoElement.prototype.webkitSetPresentationMode = () => {};
+  }
+
   if (device === 'ipad') {
     Object.defineProperty(window.navigator, 'maxTouchPoints', {value: 5});
   }
