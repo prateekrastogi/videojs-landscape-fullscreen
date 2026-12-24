@@ -1,5 +1,18 @@
 # Changelog
 
+## 13.0.3
+
+### Added
+
+- The fullscreen button shows the video in landscape on iPhone and iPad as well when the device is held in portrait. iOS does not let a page turn the screen, so the plugin turns the player, along with its touch controls and menus. The same goes for Android where the screen does not turn: on tablets where Android 16 or later ignores the request, in Firefox before version 144, and in many apps that open links by themselves. `alwaysInLandscapeMode: false` turns this off.
+- After rotating to landscape on iPad and in Firefox for Android, where the player could only fill the browser window, a tap on the player now makes it truly fullscreen.
+- On iPhone, which has no fullscreen for web pages, a swipe up on the player hides Safari's toolbars, so that it covers the screen.
+- Rotating to landscape works in Android apps that show web pages without letting them go fullscreen.
+
+### Fixed
+
+- A player inside an element with a CSS `transform`, `filter`, `overflow` or `z-index` could not cover the window, or had parts of the page lying over it.
+
 ## 13.0.1
 
 ### Fixed
