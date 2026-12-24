@@ -165,6 +165,12 @@ const fillWindow = (element, settings, leave) => {
     }
 
     element.showPopover();
+
+    // Up to version 26, Safari leaves the player as large as what held it back,
+    // unless its position changes.
+    element.style.setProperty('position', 'absolute', 'important');
+    element.getBoundingClientRect();
+    element.style.setProperty('position', STYLE.position, 'important');
   };
 
   const update = () => {
