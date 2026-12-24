@@ -55,10 +55,9 @@
     "video.js": "5.x || 6.x || 7.x || 8.x || 10.x"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.21",
-    "@babel/preset-env": "^7.29.20",
+    "@babel/core": "^8.1.9",
+    "@babel/preset-env": "^8.1.5",
     "@playwright/test": "^1.66.1",
-    "@rollup/plugin-babel": "^7.2.1",
     "@rollup/plugin-json": "^6.2.0",
     "@rollup/plugin-terser": "^1.1.0",
     "@videojs/cdn": "^10.10.0",
