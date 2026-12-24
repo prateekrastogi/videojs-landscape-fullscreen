@@ -1,5 +1,11 @@
 # Changelog
 
+## 13.0.4
+
+### Fixed
+
+- In Safari 26 and older, a player inside an element with a CSS `transform` or `filter` kept the size of that element instead of covering the window.
+
 ## 13.0.3
 
 ### Added
