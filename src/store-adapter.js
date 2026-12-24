@@ -1,20 +1,14 @@
 /* eslint-env browser */
-import applyStyle from './apply-style.js';
-import {ignoreRefusal, isElementFullscreenEnabled, isIOS} from './environment.js';
+import {
+  canFillWindow,
+  canLockLandscape,
+  ignoreRefusal,
+  isElementFullscreenEnabled,
+  isIOS,
+  isLandscape
+} from './environment.js';
+import fillWindow from './fill-window.js';
 import followOrientation from './follow-orientation.js';
-
-const FULL_WINDOW_STYLE = {
-  'position': 'fixed',
-  'top': '0',
-  'left': '0',
-  'width': '100%',
-  'height': '100%',
-  'max-width': 'none',
-  'max-height': 'none',
-  'margin': '0',
-  'border-radius': '0',
-  'z-index': '2147483647'
-};
 
 /**
  * Lets a Video.js 10 player fill the browser window where the browser does not
@@ -27,29 +21,31 @@ const FULL_WINDOW_STYLE = {
  * @param  {Object} store
  *         The player's store.
  *
- * @param  {boolean} replaceNative
- *         Whether to also fill the window when the player asks for the native
- *         fullscreen of the video element, as it does on iPhone.
+ * @param  {Object} settings
+ *         The plugin's `fullscreen` options.
  *
  * @return {Object}
- *         `enter()`, `syncMedia()` for when the player may have been given
- *         other media, and `destroy()`.
+ *         `enter()`, `isActive()`, `sync()` for when the player may have been
+ *         given another element or other media, and `destroy()`.
  */
-const createFullWindow = (store, replaceNative) => {
+const createFullWindow = (store, settings) => {
+  // On iPhone the player asks for the native fullscreen of the video element.
+  const replaceNative = isIOS() && settings.iOS && !isElementFullscreenEnabled();
   let media = null;
-  let restoreStyle = null;
+  let container = null;
+  let restore = null;
 
   const notifyPlayer = () => {
     window.document.dispatchEvent(new window.Event('webkitfullscreenchange'));
   };
 
   const exit = () => {
-    if (!restoreStyle) {
+    if (!restore) {
       return;
     }
 
-    restoreStyle();
-    restoreStyle = null;
+    restore();
+    restore = null;
     delete media.webkitPresentationMode;
 
     if (!replaceNative) {
@@ -60,17 +56,11 @@ const createFullWindow = (store, replaceNative) => {
   };
 
   const enter = () => {
-    if (restoreStyle || !store.target) {
+    if (restore || !store.target) {
       return;
     }
 
-    const restorePlayer = applyStyle(store.target.container || store.target.media, FULL_WINDOW_STYLE);
-    const restorePage = applyStyle(window.document.documentElement, {overflow: 'hidden'});
-
-    restoreStyle = () => {
-      restorePlayer();
-      restorePage();
-    };
+    restore = fillWindow(store.target.container || store.target.media, settings, exit);
 
     answerForMedia();
     Object.defineProperty(media, 'webkitPresentationMode', {
@@ -94,7 +84,7 @@ const createFullWindow = (store, replaceNative) => {
           return;
         }
 
-        const wasFullWindow = Boolean(restoreStyle);
+        const wasFullWindow = Boolean(restore);
 
         exit();
 
@@ -108,6 +98,25 @@ const createFullWindow = (store, replaceNative) => {
     });
   }
 
+  /**
+   * Fill the window when the player asks for fullscreen in portrait and the
+   * browser cannot turn the screen. The player can only be turned outside of the
+   * browser's own fullscreen.
+   */
+  const answerForContainer = () => {
+    const requestNative = container.requestFullscreen || container.webkitRequestFullscreen;
+
+    container.requestFullscreen = (...args) => {
+      if (isLandscape() || canLockLandscape()) {
+        return requestNative.apply(container, args);
+      }
+
+      enter();
+
+      return window.Promise.resolve();
+    };
+  };
+
   const destroy = () => {
     exit();
 
@@ -115,25 +124,36 @@ const createFullWindow = (store, replaceNative) => {
       delete media.webkitSetPresentationMode;
       media = null;
     }
+
+    if (container) {
+      delete container.requestFullscreen;
+      container = null;
+    }
   };
 
-  const syncMedia = () => {
-    const current = store.target && store.target.media;
+  const sync = () => {
+    const target = store.target || {};
 
-    if (media && media !== current) {
+    if ((media && media !== target.media) || (container && container !== target.container)) {
       destroy();
     }
 
-    if (replaceNative && current && !media) {
+    if (replaceNative && target.media && !media) {
+      media = target.media;
       answerForMedia();
 
       if (media.setAttribute) {
         media.setAttribute('playsinline', '');
       }
     }
+
+    if (settings.alwaysInLandscapeMode && isElementFullscreenEnabled() && target.container && !container) {
+      container = target.container;
+      answerForContainer();
+    }
   };
 
-  return {enter, syncMedia, destroy};
+  return {enter, isActive: () => Boolean(restore), sync, destroy};
 };
 
 /**
@@ -157,31 +177,34 @@ const connectStore = (player, settings) => {
       'If this is a Video.js 10 element, wait for customElements.whenDefined() first.');
   }
 
-  const elementFullscreen = isElementFullscreenEnabled();
-  const allowFullWindow = settings.iOS || !isIOS();
-  const fullWindow = createFullWindow(store, isIOS() && settings.iOS && !elementFullscreen);
+  const options = {
+    ...settings,
+    // A player with Video.js 10's own orientation lock is left to that.
+    alwaysInLandscapeMode: settings.alwaysInLandscapeMode && !('orientationLockType' in store)
+  };
+  const fullWindow = createFullWindow(store, options);
 
   const stopFollowing = followOrientation({
     isPlaying: () => store.paused === false,
     isFullscreen: () => store.isFullscreen,
+    isFullWindow: fullWindow.isActive,
     enterFullscreen: () => {
       store.requestFullscreen().then(null, () => {
-        if (elementFullscreen && allowFullWindow) {
+        if (canFillWindow() && (settings.iOS || !isIOS())) {
           fullWindow.enter();
         }
       });
     },
     exitFullscreen: () => ignoreRefusal(store.exitFullscreen()),
+    switchToFullWindow: () => {
+      store.exitFullscreen().then(fullWindow.enter, () => {});
+    },
     onChange: (listener) => store.subscribe(listener)
-  }, {
-    ...settings,
-    // A player with Video.js 10's own orientation lock is left to that.
-    alwaysInLandscapeMode: settings.alwaysInLandscapeMode && !('orientationLockType' in store)
-  });
+  }, options);
 
-  const stopSyncing = store.subscribe(fullWindow.syncMedia);
+  const stopSyncing = store.subscribe(fullWindow.sync);
 
-  fullWindow.syncMedia();
+  fullWindow.sync();
 
   return () => {
     stopFollowing();

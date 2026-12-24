@@ -85,15 +85,37 @@ const pages = {
 const setUpBrowser = (device) => {
   window.locks = [];
 
+  let isLocked = false;
+  let onLock = () => {};
+
+  // Turns the screen for as long as the page is fullscreen.
   const lock = (type) => {
     window.locks.push(type);
+    isLocked = true;
+    onLock();
 
     return Promise.resolve();
   };
 
+  document.addEventListener('fullscreenchange', () => {
+    if (isLocked && !document.fullscreenElement) {
+      isLocked = false;
+      onLock();
+    }
+  });
+
   if (device === 'android-chrome') {
     // The desktop build that runs the tests refuses to lock.
-    window.ScreenOrientation.prototype.lock = lock;
+    const {prototype} = window.ScreenOrientation;
+    const {get} = Object.getOwnPropertyDescriptor(prototype, 'type');
+
+    prototype.lock = lock;
+    Object.defineProperty(prototype, 'type', {
+      get() {
+        return isLocked ? 'landscape-primary' : get.call(this);
+      }
+    });
+    onLock = () => window.screen.orientation.dispatchEvent(new Event('change'));
   }
 
   if (device === 'android-firefox' || device === 'ipad') {
@@ -102,17 +124,20 @@ const setUpBrowser = (device) => {
     const landscape = window.matchMedia('(prefers-color-scheme: dark)');
     const screenOrientation = Object.assign(new EventTarget(), {lock});
     const update = () => {
-      window.orientation = landscape.matches ? 90 : 0;
-      screenOrientation.type = landscape.matches ? 'landscape-primary' : 'portrait-primary';
+      const isLandscape = landscape.matches || isLocked;
+
+      window.orientation = isLandscape ? 90 : 0;
+      screenOrientation.type = isLandscape ? 'landscape-primary' : 'portrait-primary';
     };
 
     update();
     Object.defineProperty(window.screen, 'orientation', {value: screenOrientation});
-    landscape.addEventListener('change', () => {
+    onLock = () => {
       update();
       screenOrientation.dispatchEvent(new Event('change'));
       window.dispatchEvent(new Event('orientationchange'));
-    });
+    };
+    landscape.addEventListener('change', onLock);
   }
 
   if (device === 'iphone' && !window.HTMLVideoElement.prototype.webkitSetPresentationMode) {

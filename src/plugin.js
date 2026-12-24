@@ -3,7 +3,7 @@ import videojs from 'video.js';
 import packageJson from '../package.json';
 import connectPlayer from './player-adapter.js';
 import connectStore from './store-adapter.js';
-import {isMobile} from './environment.js';
+import {isIOS, isMobile} from './environment.js';
 
 const VERSION = packageJson.version;
 
@@ -46,6 +46,12 @@ const landscapeFullscreen = function(...args) {
   }
 
   const settings = {...defaults.fullscreen, ...(options && options.fullscreen)};
+
+  if (isIOS() && !settings.iOS) {
+    // What turns the player there is the replacement for the system's player.
+    settings.alwaysInLandscapeMode = false;
+  }
+
   const connect = player && player.ready ? connectPlayer : connectStore;
 
   return connect(player, settings);

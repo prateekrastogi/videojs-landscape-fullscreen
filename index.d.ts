@@ -5,7 +5,7 @@ declare namespace landscapeFullscreen {
       enterOnRotate?: boolean;
       /** Leave fullscreen on rotating the device back to portrait. Default: `true`. */
       exitOnRotate?: boolean;
-      /** Turn the screen to landscape when fullscreen is entered in portrait. Default: `true`. */
+      /** Show fullscreen in landscape when it is entered in portrait, by turning the screen or else the player. Default: `true`. */
       alwaysInLandscapeMode?: boolean;
       /** Fill the window on iOS instead of using the system's fullscreen player. Default: `true`. */
       iOS?: boolean;

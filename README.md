@@ -22,7 +22,7 @@ npm install --save videojs-landscape-fullscreen
   fullscreen: {
     enterOnRotate: true,         // Enter fullscreen mode on rotating the device in landscape, while the video is playing
     exitOnRotate: true,          // Exit fullscreen mode on rotating the device in portrait
-    alwaysInLandscapeMode: true, // Always enter fullscreen in landscape mode even when device is in portrait mode (Android)
+    alwaysInLandscapeMode: true, // Always enter fullscreen in landscape mode even when device is in portrait mode
     iOS: true                    // Whether to use fake fullscreen on iOS (needed for displaying player controls instead of system controls)
   }
 };
@@ -30,20 +30,27 @@ npm install --save videojs-landscape-fullscreen
 
 ### Browsers
 
-| Browser | Rotating to landscape | Fullscreen in portrait |
+The video is shown in landscape everywhere, whether the viewer rotates the device or taps the fullscreen button in portrait. What differs is how much of the screen the browser gives up for it:
+
+| Browser | Rotating to landscape | Fullscreen button in portrait |
 | --- | --- | --- |
-| Chrome, Edge, Samsung Internet and Opera on Android | Fullscreen | Turns the screen to landscape |
-| Firefox on Android | Fills the browser window | Turns the screen to landscape (Firefox 144 and later) |
-| Safari and other browsers on iPad | Fills the browser window | Stays in portrait |
-| Safari and other browsers on iPhone | Fills the browser window | Stays in portrait |
+| Chrome, Edge, Samsung Internet and Opera on Android | Fullscreen | Fullscreen |
+| Firefox on Android | Fullscreen after a tap | Fullscreen |
+| Safari and other browsers on iPad | Fullscreen after a tap | Fullscreen |
+| Safari and other browsers on iPhone | Fills the window, without toolbars after a swipe up | Fills the window, without toolbars after a swipe up |
 
-These differences come from the browsers: some only allow real fullscreen after a tap, and iOS does not let a page turn the screen. With `iOS: false`, rotating an iPhone or iPad does not enter fullscreen, and the fullscreen button on iPhone opens the system's player.
+- **Fullscreen after a tap**: these browsers only go fullscreen in response to a tap, and a tap that is simulated by a script does not count. The player fills the browser window until the viewer taps anywhere on it. If the last tap was less than about five seconds before rotating, such as on the play button, the player is fullscreen right away.
+- **Fills the window, without toolbars after a swipe up**: Safari on iPhone has no fullscreen for anything but its own video player. It does hide its toolbars when the viewer swipes up on a page that scrolls, so the page can scroll behind the player and is put back afterwards. A page on the home screen has no toolbars to begin with.
 
-A player inside an element with a CSS `transform` or `filter` can only fill that element, not the window. Fixed positioning in CSS works that way, so keep the player out of such elements.
+Where the browser cannot turn the screen to landscape, the plugin turns the player. This is the case on iPhone and iPad, on tablets where Android 16 or later ignores the request, in Firefox for Android before version 144, and in many apps that open links by themselves. Touches are translated along with it, so that the time slider and menus work as usual. It also works while the rotation of the device is locked.
 
-On iPadOS 26, the system keeps the outermost corner of a window that can be resized for itself. With Video.js 5 to 8, that covers part of the fullscreen button while the player fills the window. The rest of the button works, and so does rotating back.
+With `iOS: false`, rotating an iPhone or iPad does not enter fullscreen, and the fullscreen button on iPhone opens the system's player.
 
-When the plugin has turned the screen to landscape, the browser no longer reports rotation, so the viewer leaves fullscreen with the button or the back gesture.
+In browsers without the [Popover API](https://caniuse.com/mdn-api_htmlelement_popover), such as Safari 16, a player inside an element with a CSS `transform` or `filter` can only fill that element, not the window. Keep the player out of such elements to support them.
+
+On iPadOS 26, the system keeps the outermost corner of a window that can be resized for itself. With Video.js 5 to 8, that covers part of the fullscreen button in landscape, and of the play button of a player that is turned. The rest of the button works, and so does rotating back.
+
+When Android has turned the screen to landscape, the browser no longer reports rotation, so the viewer leaves fullscreen with the button or the back gesture.
 
 ## Usage with Video.js 10
 

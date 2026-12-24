@@ -44,6 +44,29 @@ export const isElementFullscreenEnabled = () => {
 };
 
 /**
+ * What the browser shows fullscreen at the moment.
+ *
+ * @return {HTMLElement|null|undefined}
+ *         The element, if there is one.
+ */
+export const getFullscreenElement = () => {
+  const doc = window.document;
+
+  return doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement;
+};
+
+/**
+ * Whether it is of any use for a player to fill the window. In an iframe that
+ * may not go fullscreen, all of that is but a part of the page. An app that
+ * shows web pages without letting them go fullscreen is another matter.
+ *
+ * @return {boolean}
+ *         True if filling the window makes up for not going fullscreen.
+ */
+export const canFillWindow = () =>
+  isElementFullscreenEnabled() || window.parent === window;
+
+/**
  * Whether the screen is in landscape.
  *
  * `screen.orientation.type` is preferred over the angle, because an angle of 0
@@ -98,21 +121,64 @@ export const ignoreRefusal = (result) => {
   }
 };
 
+// More than any device needs to turn its screen.
+const LOCK_TIMEOUT = 1500;
+
+// Set once the browser has turned out to have a `lock()` that does not work.
+let isLockBroken = false;
+let lockTimer;
+
 /**
- * Turn the screen to landscape for as long as the page is fullscreen; browsers
- * release the lock when fullscreen ends. Safari has no `lock()` at all, and
- * desktop browsers refuse it.
+ * Whether the browser may be able to turn the screen. Safari has no `lock()`.
+ *
+ * @return {boolean}
+ *         False if the player has to be turned instead.
  */
-export const lockLandscape = () => {
+export const canLockLandscape = () => {
   const {orientation} = window.screen;
 
-  if (!orientation || typeof orientation.lock !== 'function') {
+  return !isLockBroken && Boolean(orientation) && typeof orientation.lock === 'function';
+};
+
+/**
+ * Turn the screen to landscape for as long as the page is fullscreen; browsers
+ * release the lock when fullscreen ends.
+ *
+ * @param {Function} onRefused
+ *        Called if the browser has a `lock()`, but it does not work. That is the
+ *        case in many apps that open links by themselves, and in Firefox for
+ *        Android 79 to 143. On large screens, Android 16 and later can ignore
+ *        the lock, about which the browser says nothing.
+ */
+export const lockLandscape = (onRefused) => {
+  const onError = (error) => {
+    // Fullscreen ended meanwhile, or something else on the page locks the screen.
+    if (isLockBroken || !getFullscreenElement() || (error && error.name === 'AbortError')) {
+      return;
+    }
+
+    isLockBroken = true;
+    onRefused();
+  };
+
+  if (!canLockLandscape()) {
     return;
   }
 
+  window.clearTimeout(lockTimer);
+  lockTimer = window.setTimeout(() => {
+    if (!isLandscape()) {
+      onError();
+    }
+  }, LOCK_TIMEOUT);
+
   try {
-    ignoreRefusal(orientation.lock('landscape'));
+    const result = window.screen.orientation.lock('landscape');
+
+    if (result && typeof result.then === 'function') {
+      result.then(null, onError);
+    }
   } catch (e) {
-    // Firefox for Android 79 to 143 has the method but fails to run it.
+    onError(e);
   }
 };

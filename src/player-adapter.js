@@ -1,7 +1,14 @@
 /* eslint-env browser */
 import videojs from 'video.js';
-import applyStyle from './apply-style.js';
-import {ignoreRefusal, isElementFullscreenEnabled, isIOS} from './environment.js';
+import {
+  canFillWindow,
+  canLockLandscape,
+  ignoreRefusal,
+  isElementFullscreenEnabled,
+  isIOS,
+  isLandscape
+} from './environment.js';
+import fillWindow from './fill-window.js';
 import followOrientation from './follow-orientation.js';
 
 const ERROR_EVENTS = ['fullscreenerror', 'webkitfullscreenerror', 'mozfullscreenerror'];
@@ -34,7 +41,7 @@ const announceChange = (player, change) => {
 
 /**
  * Fill the browser window with a player in a browser that does have a
- * fullscreen API, but refused to use it.
+ * fullscreen API, but does not let the player use it in the way that is needed.
  *
  * @param {Player} player
  *        A Video.js player object.
@@ -134,8 +141,51 @@ const useFullWindowOnIOS = (player) => {
 };
 
 /**
- * Keep the player above the rest of the page while it fills the window. Video.js
- * itself goes no higher than many a page's header.
+ * Show the player over the whole window whenever it goes into Video.js' own full
+ * window mode, which by itself goes no higher than many a page's header.
+ *
+ * @param  {Player} player
+ *         A Video.js player object.
+ *
+ * @param  {Object} settings
+ *         The plugin's `fullscreen` options.
+ *
+ * @return {Function}
+ *         Stops doing so.
+ */
+const improveFullWindow = (player, settings) => {
+  let restore = () => {};
+  const onEnter = () => {
+    // Here the player has just made the page unable to scroll, and it will undo
+    // that before `onExit`.
+    window.document.documentElement.style.overflow = player.docOrigOverflow;
+    restore = fillWindow(player.el(), settings, () => player.exitFullscreen());
+  };
+  const stop = () => {
+    restore();
+    restore = () => {};
+  };
+  const onExit = () => {
+    // 5.x and 6.x do this later, which leaves the player too large to tell where
+    // on the page it is.
+    player.removeClass('vjs-fullscreen');
+    stop();
+  };
+
+  player.on('enterFullWindow', onEnter);
+  player.on('exitFullWindow', onExit);
+
+  return () => {
+    player.off('enterFullWindow', onEnter);
+    player.off('exitFullWindow', onExit);
+    stop();
+  };
+};
+
+/**
+ * Make the player fill the window when it is asked to go fullscreen in portrait
+ * and the browser cannot turn the screen, because the player can only be turned
+ * outside of the browser's own fullscreen.
  *
  * @param  {Player} player
  *         A Video.js player object.
@@ -143,14 +193,28 @@ const useFullWindowOnIOS = (player) => {
  * @return {Function}
  *         Stops doing so.
  */
-const keepFullWindowOnTop = (player) => {
-  const onEnter = () => {
-    player.one('exitFullWindow', applyStyle(player.el(), {'z-index': '2147483647'}));
+const replacePortraitFullscreen = (player) => {
+  const {requestFullscreen: requestNative} = player;
+
+  player.requestFullscreen = (...args) => {
+    if (isLandscape() || canLockLandscape() || !isElementFullscreenEnabled()) {
+      return requestNative.apply(player, args);
+    }
+
+    if (player.isInPictureInPicture && player.isInPictureInPicture()) {
+      ignoreRefusal(player.exitPictureInPicture());
+    }
+
+    if (!player.isFullWindow) {
+      enterFullWindow(player);
+    }
+
+    return window.Promise && window.Promise.resolve();
   };
 
-  player.on('enterFullWindow', onEnter);
-
-  return () => player.off('enterFullWindow', onEnter);
+  return () => {
+    player.requestFullscreen = requestNative;
+  };
 };
 
 /**
@@ -180,19 +244,27 @@ const connectPlayer = (player, settings) => {
       useFullWindowOnIOS(player);
     }
 
-    const stopKeepingOnTop = keepFullWindowOnTop(player);
+    const stopImproving = improveFullWindow(player, settings);
+    const stopReplacing = settings.alwaysInLandscapeMode ?
+      replacePortraitFullscreen(player) :
+      () => {};
     const stopFollowing = followOrientation({
       isPlaying: () => !player.paused(),
       isFullscreen: () => player.isFullscreen(),
+      isFullWindow: () => Boolean(player.isFullWindow),
       enterFullscreen: () => requestFullscreen(player, () => {
         // Older versions consider themselves fullscreen as soon as they ask.
         player.isFullscreen(false);
 
-        if (isElementFullscreenEnabled() && (settings.iOS || !isIOS())) {
+        if (canFillWindow() && (settings.iOS || !isIOS())) {
           enterFullWindow(player);
         }
       }),
       exitFullscreen: () => ignoreRefusal(player.exitFullscreen()),
+      switchToFullWindow: () => {
+        player.one('fullscreenchange', () => enterFullWindow(player));
+        ignoreRefusal(player.exitFullscreen());
+      },
       onChange: (listener) => {
         player.on('fullscreenchange', listener);
 
@@ -201,7 +273,8 @@ const connectPlayer = (player, settings) => {
     }, settings);
 
     stop = () => {
-      stopKeepingOnTop();
+      stopImproving();
+      stopReplacing();
       stopFollowing();
     };
   });
