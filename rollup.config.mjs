@@ -9,6 +9,7 @@ const babel = () => ({
   name: 'babel',
   transform: (code, filename) => filename.endsWith('.js') ? transformAsync(code, {
     filename,
+    assumptions: {setSpreadProperties: true},
     presets: [['@babel/preset-env', {targets: 'ie 11'}]]
   }) : null
 });

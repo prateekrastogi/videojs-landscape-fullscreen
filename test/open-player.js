@@ -138,7 +138,7 @@ const setUpBrowser = (device) => {
 // Nothing here evaluates script in the page after it has loaded: Playwright
 // does so as if the user had just tapped, and browsers then allow the
 // fullscreen requests that they refuse on a mere rotation.
-module.exports = async (page, device, version, {count = 1, play = [0], options = {}} = {}) => {
+module.exports = async (page, device, version, {count = 1, play = [0], options = {}, html = ''} = {}) => {
   const errors = [];
   const tracked = [];
 
@@ -159,7 +159,7 @@ module.exports = async (page, device, version, {count = 1, play = [0], options =
         contentType: 'text/html',
         body: `<!doctype html>
           <meta name="viewport" content="width=device-width">
-          <body style="margin: 0; height: 3000px">${body}
+          <body style="margin: 0; height: 3000px">${html}${body}
           <script type="module">
             const playing = ${JSON.stringify(play)}.map((index) => {
               const media = window.players[index].media();

@@ -1,7 +1,7 @@
 {
   "name": "videojs-landscape-fullscreen",
   "author": "Prateek Rastogi",
-  "version": "13.0.0",
+  "version": "13.0.1",
   "license": "MIT",
   "description": "Video.js on mobile: enter fullscreen on rotating to landscape, and show fullscreen in landscape. For Video.js 5 to 8 and Video.js 10.",
   "main": "dist/videojs-landscape-fullscreen.cjs",

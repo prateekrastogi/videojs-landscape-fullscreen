@@ -39,6 +39,8 @@ npm install --save videojs-landscape-fullscreen
 
 These differences come from the browsers: some only allow real fullscreen after a tap, and iOS does not let a page turn the screen. With `iOS: false`, rotating an iPhone or iPad does not enter fullscreen, and the fullscreen button on iPhone opens the system's player.
 
+A player inside an element with a CSS `transform` or `filter` can only fill that element, not the window. Fixed positioning in CSS works that way, so keep the player out of such elements.
+
 On iPadOS 26, the system keeps the outermost corner of a window that can be resized for itself. With Video.js 5 to 8, that covers part of the fullscreen button while the player fills the window. The rest of the button works, and so does rotating back.
 
 When the plugin has turned the screen to landscape, the browser no longer reports rotation, so the viewer leaves fullscreen with the button or the back gesture.

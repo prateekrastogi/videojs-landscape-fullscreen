@@ -45,7 +45,7 @@ const landscapeFullscreen = function(...args) {
     return () => {};
   }
 
-  const settings = Object.assign({}, defaults.fullscreen, options && options.fullscreen);
+  const settings = {...defaults.fullscreen, ...(options && options.fullscreen)};
   const connect = player && player.ready ? connectPlayer : connectStore;
 
   return connect(player, settings);

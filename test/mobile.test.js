@@ -137,6 +137,29 @@ for (const version of [5, 6, 7, 8, 10]) {
       await expectFullscreen(page, false);
     });
 
+    test('lies over the rest of the page', async ({page}) => {
+      await open(page, {html: `
+        <div id="header" style="position: fixed; top: 0; width: 100%; height: 56px; z-index: 1030"></div>`});
+
+      const isHeaderOnTop = () => page.evaluate(() => document.elementFromPoint(100, 20).id === 'header');
+
+      await rotate(page);
+      await expectFullscreen(page, true);
+      expect(await isHeaderOnTop()).toBe(false);
+
+      await rotate(page);
+      await expectFullscreen(page, false);
+      await expect.poll(isHeaderOnTop).toBe(true);
+    });
+
+    if (version < 8) {
+      test('works in browsers without Object.assign', async ({page}) => {
+        await open(page, {html: '<script>delete Object.assign;</script>'});
+        await rotate(page);
+        await expectFullscreen(page, true);
+      });
+    }
+
     test('stays as it is while paused', async ({page}) => {
       await open(page, {play: []});
       await rotate(page);

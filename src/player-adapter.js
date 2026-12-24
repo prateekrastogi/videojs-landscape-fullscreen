@@ -1,5 +1,6 @@
 /* eslint-env browser */
 import videojs from 'video.js';
+import applyStyle from './apply-style.js';
 import {ignoreRefusal, isElementFullscreenEnabled, isIOS} from './environment.js';
 import followOrientation from './follow-orientation.js';
 
@@ -133,6 +134,26 @@ const useFullWindowOnIOS = (player) => {
 };
 
 /**
+ * Keep the player above the rest of the page while it fills the window. Video.js
+ * itself goes no higher than many a page's header.
+ *
+ * @param  {Player} player
+ *         A Video.js player object.
+ *
+ * @return {Function}
+ *         Stops doing so.
+ */
+const keepFullWindowOnTop = (player) => {
+  const onEnter = () => {
+    player.one('exitFullWindow', applyStyle(player.el(), {'z-index': '2147483647'}));
+  };
+
+  player.on('enterFullWindow', onEnter);
+
+  return () => player.off('enterFullWindow', onEnter);
+};
+
+/**
  * Connect a player of Video.js 5 to 8.
  *
  * @param  {Player} player
@@ -159,7 +180,8 @@ const connectPlayer = (player, settings) => {
       useFullWindowOnIOS(player);
     }
 
-    stop = followOrientation({
+    const stopKeepingOnTop = keepFullWindowOnTop(player);
+    const stopFollowing = followOrientation({
       isPlaying: () => !player.paused(),
       isFullscreen: () => player.isFullscreen(),
       enterFullscreen: () => requestFullscreen(player, () => {
@@ -177,6 +199,11 @@ const connectPlayer = (player, settings) => {
         return () => player.off('fullscreenchange', listener);
       }
     }, settings);
+
+    stop = () => {
+      stopKeepingOnTop();
+      stopFollowing();
+    };
   });
 
   const disconnect = () => {

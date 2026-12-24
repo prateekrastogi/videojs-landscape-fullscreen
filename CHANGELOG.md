@@ -1,5 +1,12 @@
 # Changelog
 
+## 13.0.1
+
+### Fixed
+
+- With Video.js 5 to 8, a page's header could stay on top of a player that fills the window, as it does on iPhone.
+- Starting the plugin threw an error in browsers without `Object.assign`, such as Chrome 44 and Safari 8. This was new in 13.0.0.
+
 ## 13.0.0
 
 ### Added

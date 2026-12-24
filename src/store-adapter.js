@@ -1,4 +1,5 @@
 /* eslint-env browser */
+import applyStyle from './apply-style.js';
 import {ignoreRefusal, isElementFullscreenEnabled, isIOS} from './environment.js';
 import followOrientation from './follow-orientation.js';
 
@@ -13,31 +14,6 @@ const FULL_WINDOW_STYLE = {
   'margin': '0',
   'border-radius': '0',
   'z-index': '2147483647'
-};
-
-/**
- * Set inline styles on an element.
- *
- * @param  {HTMLElement} element
- *         The element to style.
- *
- * @param  {Object} style
- *         Values by property name.
- *
- * @return {Function}
- *         Puts back the element's own values.
- */
-const applyStyle = (element, style) => {
-  const undo = Object.keys(style).map((property) => {
-    const value = element.style.getPropertyValue(property);
-    const priority = element.style.getPropertyPriority(property);
-
-    element.style.setProperty(property, style[property], 'important');
-
-    return () => element.style.setProperty(property, value, priority);
-  });
-
-  return () => undo.forEach((undoProperty) => undoProperty());
 };
 
 /**
@@ -197,10 +173,11 @@ const connectStore = (player, settings) => {
     },
     exitFullscreen: () => ignoreRefusal(store.exitFullscreen()),
     onChange: (listener) => store.subscribe(listener)
-  }, Object.assign({}, settings, {
+  }, {
+    ...settings,
     // A player with Video.js 10's own orientation lock is left to that.
     alwaysInLandscapeMode: settings.alwaysInLandscapeMode && !('orientationLockType' in store)
-  }));
+  });
 
   const stopSyncing = store.subscribe(fullWindow.syncMedia);
 
